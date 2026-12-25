@@ -331,7 +331,7 @@ public partial class MainWindow : Window
         ResetPathTooltips(false);
         FlyoutSurface.IsHitTestVisible = false;
         var transition = ++_transitionId;
-        FlyoutSurface.CacheMode = new BitmapCache();
+        FlyoutSurface.CacheMode = new BitmapCache(Math.Max(1d, _displayScale));
         if (!AnimationsEnabled || !IsVisible)
         {
             ListState = ListWindowState.Hidden;
@@ -372,7 +372,7 @@ public partial class MainWindow : Window
             SetAppearanceInstant();
             return;
         }
-        FlyoutSurface.CacheMode = new BitmapCache();
+        FlyoutSurface.CacheMode = new BitmapCache(Math.Max(1d, _displayScale));
         var transition = _transitionId;
         var settle = Motion(1, 170, 0.96);
         settle.Completed += (_, _) =>

@@ -31,18 +31,19 @@
                 </Style></ListBox.ItemContainerStyle>
                 <ListBox.ItemTemplate><DataTemplate><Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="38"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Image x:Name="FileIcon" Width="24" Height="24" Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" HorizontalAlignment="Left" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                    <Image x:Name="FileIcon" Width="24" Height="24" Source="{Binding Icon}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True" HorizontalAlignment="Left" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5">
                         <Image.RenderTransform><TransformGroup><ScaleTransform/><TranslateTransform/></TransformGroup></Image.RenderTransform>
                     </Image>
-                    <Grid Grid.Column="1" CacheMode="BitmapCache">
-                    <Canvas Height="22" VerticalAlignment="Center" IsHitTestVisible="False">
+                    <Grid Grid.Column="1">
+                    <Canvas Height="22" VerticalAlignment="Center" IsHitTestVisible="False" CacheMode="BitmapCache">
                     <Border Width="{Binding BackdropWidth, ElementName=FileLabel}" Height="22" Background="{Binding DataContext.BackdropBrush, RelativeSource={RelativeSource AncestorType=Window}}" CornerRadius="8">
                         <Border.Effect><BlurEffect Radius="6" RenderingBias="Quality"/></Border.Effect>
                     </Border>
                     </Canvas>
-                    <controls:FileNameText x:Name="FileLabel" Margin="8,0" FileName="{Binding Name}" FontSize="13" Foreground="#FAFAFC" VerticalAlignment="Center">
-                        <controls:FileNameText.Effect><DropShadowEffect Color="Black" BlurRadius="3" ShadowDepth="1" Opacity="0.85"/></controls:FileNameText.Effect>
-                    </controls:FileNameText>
+                    <TextBlock Margin="8,0" Text="{Binding Text, ElementName=FileLabel}" FontSize="13" Foreground="#B8000000" VerticalAlignment="Center" IsHitTestVisible="False" TextTrimming="CharacterEllipsis" TextOptions.TextFormattingMode="Ideal">
+                        <TextBlock.RenderTransform><TranslateTransform Y="1"/></TextBlock.RenderTransform>
+                    </TextBlock>
+                    <controls:FileNameText x:Name="FileLabel" Margin="8,0" FileName="{Binding Name}" FontSize="13" Foreground="#FAFAFC" VerticalAlignment="Center" TextOptions.TextFormattingMode="Ideal"/>
                     </Grid>
                 </Grid>
                 </DataTemplate></ListBox.ItemTemplate>

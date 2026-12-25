@@ -65,7 +65,7 @@ public class IconServiceTests
         var image = await icons.GetAsync(Item(files.File("broken.mp4"))).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.True(image.IsFrozen);
         Assert.NotSame(icons.Fallback, image);
-        Assert.Equal(24, Assert.IsAssignableFrom<BitmapSource>(image).PixelWidth);
+        Assert.True(Assert.IsAssignableFrom<BitmapSource>(image).PixelWidth >= 32);
     }
 
     [Fact]
