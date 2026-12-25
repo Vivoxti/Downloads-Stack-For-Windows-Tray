@@ -10,7 +10,7 @@ namespace DownloadsStack.Services;
 
 internal sealed class IconService : IDisposable
 {
-    private sealed record Request(string Key, string Path, bool ByType, bool Thumbnail, TaskCompletionSource<ImageSource> Completion);
+    private sealed record Request(string Key, string FilePath, string ShellLookupPath, bool ByType, bool Thumbnail, TaskCompletionSource<ImageSource> Completion);
     private readonly BlockingCollection<Request> _queue = new(128);
     private readonly ConcurrentDictionary<string, Task<ImageSource>> _pending = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, ImageSource> _cache = new(StringComparer.OrdinalIgnoreCase);
@@ -45,7 +45,7 @@ internal sealed class IconService : IDisposable
             _pending[key] = completion.Task;
             var queued = false;
             // A full queue or a collection torn down by a racing shutdown must never reach the caller.
-            try { queued = _queue.TryAdd(new(key, byType ? "file" + extension : item.FullPath, byType, thumbnail, completion)); }
+            try { queued = _queue.TryAdd(new(key, item.FullPath, byType ? "file" + extension : item.FullPath, byType, thumbnail, completion)); }
             catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException) { LocalLog.Write("Icon queue", ex); }
             if (!queued) { _pending.TryRemove(key, out _); completion.SetResult(Fallback); }
             return completion.Task;
@@ -59,7 +59,7 @@ internal sealed class IconService : IDisposable
     }
     internal static bool IsThumbnailFile(string path) => Matches(System.IO.Path.GetExtension(path.AsSpan()), OwnThumbnail);
 
-    private static ImageSource? GetThumbnail(string path)
+    private static ImageSource? GetShellImage(string path, uint flags)
     {
         IShellItemImageFactory? factory = null;
         nint handle = 0;
@@ -67,8 +67,8 @@ internal sealed class IconService : IDisposable
         {
             var iid = typeof(IShellItemImageFactory).GUID;
             if (NativeMethods.CreateShellImageFactory(path, 0, in iid, out factory) < 0) return null;
-            // THUMBNAILONLY: failures fall back to the existing file icon. 96 px stays sharp on hover/high DPI.
-            if (factory.GetImage(new NativeMethods.Size { Width = 96, Height = 96 }, 0x08, out handle) < 0 || handle == 0) return null;
+            // 96 px stays sharp on high-DPI displays and during the 1.35x hover animation.
+            if (factory.GetImage(new NativeMethods.Size { Width = 96, Height = 96 }, flags, out handle) < 0 || handle == 0) return null;
             var image = Imaging.CreateBitmapSourceFromHBitmap(handle, 0, Int32Rect.Empty,
                 System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
             image.Freeze();
@@ -92,20 +92,21 @@ internal sealed class IconService : IDisposable
                 var image = Fallback; nint icon = 0;
                 try
                 {
-                    ImageSource? thumbnail = null;
+                    ImageSource? shellImage = null;
                     if (request.Thumbnail)
-                        try { thumbnail = GetThumbnail(request.Path); }
+                        try { shellImage = GetShellImage(request.FilePath, 0x08); } // SIIGBF_THUMBNAILONLY
                         catch (Exception ex) { LocalLog.Write("Shell thumbnail", ex); }
-                    if (thumbnail is not null) image = thumbnail;
+                    if (shellImage is null)
+                        try { shellImage = GetShellImage(request.FilePath, 0x04); } // SIIGBF_ICONONLY
+                        catch (Exception ex) { LocalLog.Write("Shell high-DPI icon", ex); }
+                    if (shellImage is not null) image = shellImage;
                     else
                     {
-                        // LARGEICON rather than SMALLICON: a 16 px source was stretched to the 24 px row,
-                        // and again to 32 px by the hover animation.
-                        var result = NativeMethods.SHGetFileInfoW(request.Path, 0x80, out var info, (uint)Marshal.SizeOf<NativeMethods.ShellFileInfo>(), 0x100 | (request.ByType ? 0x10u : 0u));
+                        var result = NativeMethods.SHGetFileInfoW(request.ShellLookupPath, 0x80, out var info, (uint)Marshal.SizeOf<NativeMethods.ShellFileInfo>(), 0x100 | (request.ByType ? 0x10u : 0u));
                         icon = info.Icon;
                         if (result != 0 && icon != 0)
                         {
-                            var bitmap = Imaging.CreateBitmapSourceFromHIcon(icon, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromWidthAndHeight(24, 24));
+                            var bitmap = Imaging.CreateBitmapSourceFromHIcon(icon, Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
                             bitmap.Freeze(); image = bitmap;
                         }
                     }
